@@ -1,0 +1,37 @@
+name: Build APK
+on:
+workflow_dispatch:
+push:
+jobs:
+build:
+runs-on: ubuntu-latest
+container:
+image: barichello/godot-ci:4.3
+steps:
+- uses: actions/checkout@v4
+- name: Unzip project
+run: unzip -o FenoRising_Godot_Project.zip
+- name: Setup Godot and Android
+run: |
+mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
+mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/ || true
+keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /root/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+cat > ~/.config/godot/editor_settings-4.tres <<'EOT'
+[gd_resource type="EditorSettings" format=3]
+[resource]
+export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
+export/android/android_sdk_path = "/usr/lib/android-sdk"
+export/android/debug_keystore = "/root/debug.keystore"
+export/android/debug_keystore_user = "androiddebugkey"
+export/android/debug_keystore_pass = "android"
+EOT
+- name: Export APK
+run: |
+cd FenoRising
+godot --headless --import || true
+mkdir -p build
+godot --headless --export-debug "Android" build/FenoRising.apk
+- uses: actions/upload-artifact@v4
+with:
+name: FenoRising-apk
+path: FenoRising/build/FenoRising.apk
